@@ -5,7 +5,7 @@ from langchain.messages import AIMessage, HumanMessage, SystemMessage
 
 from docs_bot.models.llm_settings import LLMSettings
 from docs_bot.services.llm_manager import LLMManager
-from docs_bot.utils.ui import display_message, update_messages
+from docs_bot.utils.ui import display_message, display_messages, update_messages
 
 display_message(
     SystemMessage(
@@ -17,6 +17,8 @@ display_message(
 
 chat_messages = st.session_state.get("chat_messages", [])
 system_prompt = st.session_state.get("system_prompt")
+
+display_messages()
 
 # Continue conversation
 if prompt := st.chat_input():
