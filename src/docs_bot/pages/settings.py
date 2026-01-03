@@ -4,8 +4,9 @@ import streamlit as st
 
 from docs_bot.config.llm_providers import LLMProvider
 from docs_bot.models.llm_settings import LLMSettings
+from docs_bot.models.model_info import ProviderModels
 from docs_bot.models.rag_settings import RAGSettings
-from docs_bot.services.model_loader import load_provider_models
+from docs_bot.utils.model_loader import load_provider_models
 
 st.subheader("⚙️ LLM Settings")
 
@@ -16,8 +17,19 @@ with st.expander(expanded=True, label="LLM Settings"):
         format_func=lambda x: x.value.title(),
     )
 
-    models = load_provider_models(provider)
-    model = st.selectbox(label="**Model**", options=models, index=0)
+    provider_models = load_provider_models(provider)
+    if not provider_models:
+        st.warning(
+            f"No models found for provider :red[{provider.value}]. Please check the configuration."
+        )
+        st.stop()
+
+    model = st.selectbox(
+        label="**Model**",
+        options=provider_models.models,
+        format_func=lambda x: x.name,
+        index=0,
+    )
 
     temperature = st.slider(
         label="**:red-background[Temperature]** - Controls randomness (0 - deterministic, 1 - creative)",
@@ -27,7 +39,7 @@ with st.expander(expanded=True, label="LLM Settings"):
     )
 
     st.session_state.llm_settings = LLMSettings(
-        provider=provider, model=model, temperature=temperature
+        provider=provider, model_id=model.id, temperature=temperature
     )
 
 st.subheader("⚙️ RAG Settings")

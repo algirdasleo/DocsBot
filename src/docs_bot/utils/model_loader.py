@@ -28,10 +28,7 @@ def load_models() -> None:
     st.session_state["provider_models"] = models
 
 
-def load_provider_models(provider: LLMProvider) -> list[str]:
+def load_provider_models(provider: LLMProvider) -> ProviderModels | None:
     """Load models for a specific provider."""
     load_models()
-    provider_models: ProviderModels | None = st.session_state["provider_models"].get(
-        provider.value
-    )
-    return [model.name for model in provider_models.models] if provider_models else []
+    return st.session_state["provider_models"].get(provider.value)
