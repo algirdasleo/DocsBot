@@ -37,6 +37,7 @@ if st.button("Ingest Data", type="primary"):
         ):
             """Update status message in Streamlit."""
             status_bar.update(label=message, state=status)
+            st.write(message)
 
         ingest_data(
             files=uploaded_files,
