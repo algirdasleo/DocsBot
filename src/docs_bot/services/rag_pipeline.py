@@ -34,8 +34,24 @@ def _looks_clean(docs: list[Document]) -> bool:
     )
 
 
-def extract_documents_from_file(uploaded_file: UploadedFile) -> list[Document]:
+def _add_document_metadata(
+    docs: list[Document], source: str, source_type: str
+) -> list[Document]:
+    """Add source metadata to documents."""
+    for doc in docs:
+        doc.metadata["source"] = source
+        doc.metadata["source_type"] = source_type
+    return docs
+
+
+def extract_documents_from_file(
+    uploaded_file: UploadedFile,
+    update_callback: Callable[[str, Literal["running", "complete", "error"]], None]
+    | None = None,
+) -> list[Document]:
     """Extract documents from an uploaded file using appropriate loaders."""
+    update_status(f"📁 Processing file: {uploaded_file.name}", update_callback)
+
     name = uploaded_file.name.lower()
 
     with tempfile.NamedTemporaryFile(
@@ -46,41 +62,61 @@ def extract_documents_from_file(uploaded_file: UploadedFile) -> list[Document]:
 
     try:
         if name.endswith((".txt", ".md")):
-            return TextLoader(path).load()
-
-        if name.endswith(".pdf"):
+            docs = TextLoader(path).load()
+        elif name.endswith(".pdf"):
             docs = PyPDFLoader(path).load()
-            if _looks_clean(docs):
-                return docs
-            # else: fall through to unstructured
+            if not _looks_clean(docs):
+                docs = UnstructuredLoader(
+                    file_path=path,
+                    mode="elements",
+                ).load()
+        else:
+            docs = UnstructuredLoader(
+                file_path=path,
+                mode="elements",
+            ).load()
 
-        return UnstructuredLoader(
-            file_path=path,
-            mode="elements",
-        ).load()
+        return _add_document_metadata(docs, uploaded_file.name, "file")
     finally:
         os.remove(path)
 
 
-def extract_documents_from_url(url: str) -> list[Document]:
+def extract_documents_from_url(
+    url: str,
+    update_callback: Callable[[str, Literal["running", "complete", "error"]], None]
+    | None = None,
+) -> list[Document]:
     """Extract documents from a URL using appropriate loaders."""
+    update_status(f"🌐 Processing URL: {url}", update_callback)
+
     loader = UnstructuredURLLoader(
         urls=[url],
         mode="elements",
     )
-    return loader.load()
+    docs = loader.load()
+
+    return _add_document_metadata(docs, url, "url")
 
 
 def extract_documents(
-    uploaded_files: list[UploadedFile], urls: list[str]
+    uploaded_files: list[UploadedFile],
+    urls: list[str],
+    update_callback: Callable[[str, Literal["running", "complete", "error"]], None]
+    | None = None,
 ) -> list[Document]:
     """Extract documents from uploaded files and URLs."""
     docs: list[Document] = []
     for file in uploaded_files:
-        docs.extend(extract_documents_from_file(uploaded_file=file))
+        docs.extend(
+            extract_documents_from_file(
+                uploaded_file=file, update_callback=update_callback
+            )
+        )
 
     for url in urls:
-        docs.extend(extract_documents_from_url(url=url))
+        docs.extend(
+            extract_documents_from_url(url=url, update_callback=update_callback)
+        )
 
     return docs
 
@@ -113,13 +149,17 @@ def ingest_data(
 ):
     """Ingest data into the knowledge base for RAG."""
     try:
-        update_status("Extracting documents...", update_callback)
-        docs = extract_documents(uploaded_files=files, urls=urls)
+        update_status("📥 Extracting documents...", update_callback)
+        docs = extract_documents(
+            uploaded_files=files, urls=urls, update_callback=update_callback
+        )
 
-        update_status("Splitting documents...", update_callback)
+        update_status("✂️ Splitting documents...", update_callback)
         split_docs = split_documents(docs)
 
-        update_status("Ingesting documents into the vector store...", update_callback)
+        update_status(
+            "💾 Ingesting documents into the vector store...", update_callback
+        )
         vector_store = PGVector(
             embeddings=OpenAIEmbeddings(api_key=settings.OPENAI_API_KEY),
             connection=settings.DB_CONNECTION_STRING,
@@ -127,9 +167,11 @@ def ingest_data(
         )
         vector_store.add_documents(split_docs)
 
-        update_status("Ingestion complete!", update_callback, status="complete")
+        update_status("✅ Ingestion complete!", update_callback, status="complete")
     except Exception as e:
-        update_status(f"Error during ingestion: {e}", update_callback, status="error")
+        update_status(
+            f"❌ Error during ingestion: {e}", update_callback, status="error"
+        )
         raise e
 
 
