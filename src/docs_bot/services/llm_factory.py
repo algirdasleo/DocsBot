@@ -1,11 +1,8 @@
 """OpenAI client service for interacting with the OpenAI API."""
 
-from typing import Type
-
 from langchain_anthropic import ChatAnthropic
-from langchain_core.language_models import BaseLanguageModel
+from langchain_core.language_models import BaseChatModel
 from langchain_openai import ChatOpenAI
-from langgraph.graph.message import BaseMessage
 from pydantic import BaseModel, SecretStr
 
 from docs_bot.config.llm_providers import LLMProvider
@@ -14,13 +11,13 @@ from docs_bot.config.settings import get_settings
 settings = get_settings()
 
 
-class LLMManager(BaseModel):
-    """LLM Manager to handle different LLM clients."""
+class LLMFactory(BaseModel):
+    """Factory for creating LLM instances."""
 
     provider: LLMProvider
     model_id: str
     temperature: float = 0.0
-    llm: BaseLanguageModel | None = None
+    llm: BaseChatModel | None = None
     openai_api_key: SecretStr | None = None
     anthropic_api_key: SecretStr | None = None
 
@@ -32,7 +29,7 @@ class LLMManager(BaseModel):
         )
         self.llm = self._init_llm()
 
-    def _init_llm(self) -> BaseLanguageModel:
+    def _init_llm(self) -> BaseChatModel:
         try:
             match self.provider:
                 case LLMProvider.OPENAI:
@@ -60,21 +57,7 @@ class LLMManager(BaseModel):
                 f"Failed to initialize {self.provider.value} LLM client with model {self.model_id}: {str(ex)}"
             ) from ex
 
-    def get_structured_response(
-        self, messages: list[BaseMessage], output_model: Type[BaseModel]
-    ):
-        """Get structured response from LLM."""
-        if not self.llm:
-            raise ValueError("LLM is not initialized.")
-        return self.llm.with_structured_output(output_model).invoke(messages)
-
-    def get_response(self, messages: list[BaseMessage]) -> str:
-        """Get response from LLM."""
-        if not self.llm:
-            raise ValueError("LLM is not initialized.")
-        return self.llm.invoke(messages).content
-
-    def get_llm(self) -> BaseLanguageModel:
+    def get_llm(self) -> BaseChatModel:
         """Get the underlying LLM instance."""
         if not self.llm:
             raise ValueError("LLM is not initialized.")
