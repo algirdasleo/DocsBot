@@ -13,7 +13,7 @@ def search_documents(query: str) -> str:
         query: The search query to find relevant documents.
 
     Returns:
-        A formatted string containing the search results with document content.
+        A formatted string containing the search results with document content and source citations.
     """
     try:
         results = search_rag_documents(query=query, k=5)
@@ -22,8 +22,19 @@ def search_documents(query: str) -> str:
 
         formatted_results = []
         for i, doc in enumerate(results, 1):
-            content_preview = doc.page_content[:500]
-            formatted_results.append(f"{i}. {content_preview}...")
+            content_preview = doc.page_content[:300]
+            source = doc.metadata.get("source", "Unknown source")
+            source_type = doc.metadata.get("source_type", "unknown")
+
+            # Format based on source type
+            if source_type == "url":
+                source_info = f"🔗 {source}"
+            else:
+                source_info = f"📄 {source}"
+
+            formatted_results.append(
+                f"**Result {i}** - {source_info}\n{content_preview}..."
+            )
 
         return "\n\n".join(formatted_results)
     except Exception as e:
