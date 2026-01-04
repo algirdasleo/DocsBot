@@ -1,13 +1,13 @@
 .PHONY: up down logs build
 
 up:
-	cd deployment && docker compose up
+	docker compose -f deployment/compose.yaml up
 
 logs:
-	cd deployment && docker compose logs -f
+	docker compose -f deployment/compose.yaml logs -f
 
 build:
-	cd deployment && docker compose build
+	docker compose -f deployment/compose.yaml build
 
 down:
-	cd deployment && docker compose down
+	docker compose -f deployment/compose.yaml down
