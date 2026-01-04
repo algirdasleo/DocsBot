@@ -61,15 +61,15 @@ with st.expander(expanded=True, label="RAG Settings"):
         label="**:red-background[Chunk Size]** - Number of characters per chunk",
         min_value=100,
         max_value=5000,
-        value=1500,
+        value=2000,
         step=100,
     )
 
     chunk_overlap = st.number_input(
         label="**:red-background[Chunk Overlap]** - Number of overlapping characters between chunks",
         min_value=0,
-        max_value=500,
-        value=200,
+        max_value=1000,
+        value=500,
         step=50,
     )
 
