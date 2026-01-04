@@ -1,35 +1,38 @@
 """Technical Documentation Chat Page."""
 
 import streamlit as st
-from langchain.messages import AIMessage, HumanMessage, SystemMessage
 
+from docs_bot.agents.docs_agent import DocsAgent
 from docs_bot.models.llm_settings import LLMSettings
-from docs_bot.services.llm_manager import LLMManager
-from docs_bot.utils.ui import display_message, display_messages, update_messages
+from docs_bot.services.llm_factory import LLMFactory
 
-display_message(
-    SystemMessage(
-        """Welcome to the :blue-background[💬 Technical Documentation Chat!] 
-        If you would like to add more data, navigate to the :violet-background[📊 Data Ingestion] page."""
-    ),
-    icon="⚡️",
+st.info(
+    "Welcome to the 💬 **Technical Documentation Chat!** "
+    "If you would like to add more data, navigate to the 📊 **Data Ingestion** page."
 )
 
-chat_messages = st.session_state.get("chat_messages", [])
-system_prompt = st.session_state.get("system_prompt")
-
-display_messages()
-
-# Continue conversation
-if prompt := st.chat_input():
-    update_messages(HumanMessage(content=prompt))
+# Initialize agent in session state
+if "docs_agent" not in st.session_state:
     llm_settings = st.session_state.get("llm_settings", LLMSettings())
-    llm_manager = LLMManager(
+    llm_factory = LLMFactory(
         provider=llm_settings.provider,
         model_id=llm_settings.model_id,
         temperature=llm_settings.temperature,
     )
-    response = llm_manager.get_response(
-        messages=st.session_state.get("chat_messages", []),
-    )
-    update_messages(new_message=AIMessage(content=str(response)))
+    st.session_state.docs_agent = DocsAgent(llm=llm_factory.get_llm())
+
+# Display chat history
+agent = st.session_state.docs_agent
+for message in agent.get_message_history():
+    with st.chat_message(message.type):
+        st.write(message.content)
+
+# Handle user input
+if prompt := st.chat_input():
+    with st.chat_message("user"):
+        st.write(prompt)
+
+    with st.chat_message("assistant"):
+        with st.spinner("Thinking..."):
+            response = agent.get_response(prompt)
+            st.write(response)

@@ -1,9 +1,12 @@
 """Data Ingestion Page."""
 
+from typing import Literal
+
 import streamlit as st
 
-st.header("📊 Technical Documentation Data Ingestion")
+from docs_bot.services.rag_pipeline import ingest_data
 
+st.header("📊 Technical Documentation Data Ingestion")
 st.markdown(
     "Upload your documentation files, URLs to enhance the knowledge base for technical documentation chat."
 )
@@ -27,8 +30,16 @@ if st.button("Ingest Data", type="primary"):
         st.warning("Please upload files or enter URLs to ingest data.")
         st.stop()
 
-    if uploaded_files:
-        st.info(f"Ingesting {len(uploaded_files)} files...")
-    if uploaded_urls.strip():
-        url_list = [url.strip() for url in uploaded_urls.splitlines() if url.strip()]
-        st.info(f"Ingesting {len(url_list)} URL(s)...")
+    with st.status("Ingesting data ...") as status_bar:
+
+        def update_status(
+            message: str, status: Literal["running", "complete", "error"]
+        ):
+            """Update status message in Streamlit."""
+            status_bar.update(label=message, state=status)
+
+        ingest_data(
+            files=uploaded_files,
+            urls=[url.strip() for url in uploaded_urls.splitlines() if url.strip()],
+            update_callback=update_status,
+        )

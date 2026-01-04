@@ -4,8 +4,8 @@ import streamlit as st
 
 from docs_bot.config.llm_providers import LLMProvider
 from docs_bot.models.llm_settings import LLMSettings
-from docs_bot.models.model_info import ProviderModels
 from docs_bot.models.rag_settings import RAGSettings
+from docs_bot.services.rag_pipeline import clear_rag_data
 from docs_bot.utils.model_loader import load_provider_models
 
 st.subheader("⚙️ LLM Settings")
@@ -45,11 +45,17 @@ with st.expander(expanded=True, label="LLM Settings"):
 st.subheader("⚙️ RAG Settings")
 
 with st.expander(expanded=True, label="RAG Settings"):
-    st.button(
+    if st.button(
         "Delete Ingested Data",
         type="primary",
         help="Wipe all RAG data from the database",
-    )
+    ):
+        with st.spinner("Clearing data..."):
+            success = clear_rag_data()
+            if success:
+                st.success("✅ RAG data cleared successfully!")
+            else:
+                st.error("❌ Failed to clear RAG data. Check logs for details.")
 
     chunk_size = st.number_input(
         label="**:red-background[Chunk Size]** - Number of characters per chunk",
