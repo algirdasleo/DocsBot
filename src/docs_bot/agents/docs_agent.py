@@ -25,15 +25,19 @@ class DocsAgent(BaseModel):
         """Initialize the agent after model creation."""
         self._message_history = get_initial_messages()
 
-        # Load system prompt from template
-        system_prompt = prompt_manager.load_prompt("rag_chat.jinja")
+        try:
+            # Load system prompt from template
+            system_prompt = prompt_manager.load_prompt("rag_chat.jinja")
 
-        self._agent = create_agent(
-            model=self.llm,
-            tools=AGENT_TOOLS,
-            system_prompt=system_prompt,
-            checkpointer=InMemorySaver(),
-        )
+            self._agent = create_agent(
+                model=self.llm,
+                tools=AGENT_TOOLS,
+                system_prompt=system_prompt,
+                checkpointer=InMemorySaver(),
+            )
+        except Exception as e:
+            self._agent = None
+            raise RuntimeError(f"Failed to initialize agent: {str(e)}") from e
 
     def get_structured_response(
         self, messages: list[BaseMessage], output_model: Type[BaseModel]
@@ -48,16 +52,20 @@ class DocsAgent(BaseModel):
         if not self._agent:
             raise ValueError("Agent is not initialized.")
 
-        result = self._agent.invoke(
-            {"messages": [{"role": "user", "content": user_input}]},
-            {"configurable": {"thread_id": self.thread_id}},
-        )
+        try:
+            result = self._agent.invoke(
+                {"messages": [{"role": "user", "content": user_input}]},
+                {"configurable": {"thread_id": self.thread_id}},
+            )
 
-        # Update local history with all messages from result
-        self._message_history = result["messages"]
+            if not result or "messages" not in result:
+                return "I'm sorry, I couldn't generate a response. Please try again."
 
-        # Return the last message content
-        return result["messages"][-1].content
+            self._message_history = result["messages"]
+
+            return result["messages"][-1].content
+        except Exception as e:
+            return f"I encountered an error while processing your request: {str(e)}"
 
     def get_message_history(self) -> list[BaseMessage]:
         """Get the conversation history for current thread."""

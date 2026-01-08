@@ -231,12 +231,16 @@ def ingest_data(
 
 def search_rag_documents(query: str, k: int = 5) -> list[Document]:
     """Search for relevant documents in the vector store."""
-    vector_store = PGVector(
-        embeddings=OpenAIEmbeddings(api_key=settings.OPENAI_API_KEY),
-        connection=settings.DB_CONNECTION_STRING,
-        collection_name="documents",
-    )
-    return vector_store.similarity_search(query, k=k)
+    try:
+        vector_store = PGVector(
+            embeddings=OpenAIEmbeddings(api_key=settings.OPENAI_API_KEY),
+            connection=settings.DB_CONNECTION_STRING,
+            collection_name="documents",
+        )
+        return vector_store.similarity_search(query, k=k)
+    except Exception as e:
+        logger.error(f"RAG search failed: {e}")
+        return []
 
 
 def clear_rag_data():
