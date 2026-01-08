@@ -1,10 +1,13 @@
 """Pipeline for Retrieval-Augmented Generation (RAG) tasks."""
 
+import logging
 import os
 import tempfile
 from collections.abc import Callable
 from typing import Literal
+from uuid import uuid4
 
+import psycopg2
 from langchain_community.document_loaders import (
     PyPDFLoader,
     TextLoader,
@@ -18,8 +21,12 @@ from langchain_unstructured import UnstructuredLoader
 from streamlit.runtime.uploaded_file_manager import UploadedFile
 
 from docs_bot.config.settings import get_settings
+from docs_bot.utils.hash import compute_doc_hash, get_hash_tracker
 
+logger = logging.getLogger(__name__)
 settings = get_settings()
+
+hash_tracker = get_hash_tracker()
 
 
 def _looks_clean(docs: list[Document]) -> bool:
@@ -107,16 +114,16 @@ def extract_documents(
     """Extract documents from uploaded files and URLs."""
     docs: list[Document] = []
     for file in uploaded_files:
-        docs.extend(
-            extract_documents_from_file(
-                uploaded_file=file, update_callback=update_callback
-            )
+        file_docs = extract_documents_from_file(
+            uploaded_file=file, update_callback=update_callback
         )
+        file_docs = [d for d in file_docs if d.page_content.strip()]
+        docs.extend(file_docs)
 
     for url in urls:
-        docs.extend(
-            extract_documents_from_url(url=url, update_callback=update_callback)
-        )
+        url_docs = extract_documents_from_url(url=url, update_callback=update_callback)
+        url_docs = [d for d in url_docs if d.page_content.strip()]
+        docs.extend(url_docs)
 
     return docs
 
@@ -154,18 +161,65 @@ def ingest_data(
             uploaded_files=files, urls=urls, update_callback=update_callback
         )
 
-        update_status("✂️ Splitting documents...", update_callback)
-        split_docs = split_documents(docs)
+        update_status("⛓️ Filtering out already ingested documents...", update_callback)
 
-        update_status(
-            "💾 Ingesting documents into the vector store...", update_callback
-        )
+        # Filter out already ingested documents before processing
+        new_docs: list[tuple[Document, str]] = []
+        for doc in docs:
+            doc_hash = compute_doc_hash(doc.page_content)
+            if not hash_tracker.exists(doc_hash):
+                new_docs.append((doc, doc_hash))
+
+        if not new_docs:
+            update_status(
+                "✅ No new documents to ingest", update_callback, status="complete"
+            )
+            return
+
+        docs = new_docs
+
         vector_store = PGVector(
             embeddings=OpenAIEmbeddings(api_key=settings.OPENAI_API_KEY),
             connection=settings.DB_CONNECTION_STRING,
             collection_name="documents",
+            use_jsonb=True,
         )
-        vector_store.add_documents(split_docs)
+
+        conn = psycopg2.connect(settings.DB_CONNECTION_STRING)
+        cursor = conn.cursor()
+
+        update_status("🛠️ Splitting and ingesting documents...", update_callback)
+
+        try:
+            for doc, doc_hash in docs:
+                doc_uuid = uuid4()
+
+                chunks = split_documents([doc])
+
+                if not chunks:
+                    continue
+                # Create unique IDs for each chunk using doc_uuid and chunk index
+                # Set the ID in the document metadata
+                for i, chunk in enumerate(chunks):
+                    chunk.metadata["id"] = f"{doc_uuid}-{i}"
+
+                chunk_ids = [f"{doc_uuid}-{i}" for i in range(len(chunks))]
+
+                try:
+                    vector_store.add_documents(chunks, ids=chunk_ids)
+                except Exception as e:
+                    logger.error(f"Error adding documents: {e}", exc_info=True)
+                    raise
+
+                # Insert document hash into document_hashes table
+                hash_tracker.add(
+                    doc_hash, doc_uuid=doc_uuid, collection_name="documents"
+                )
+
+            conn.commit()
+        finally:
+            cursor.close()
+            conn.close()
 
         update_status("✅ Ingestion complete!", update_callback, status="complete")
     except Exception as e:
