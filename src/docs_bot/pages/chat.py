@@ -6,11 +6,6 @@ from docs_bot.agents.docs_agent import DocsAgent
 from docs_bot.models.llm_settings import LLMSettings
 from docs_bot.services.llm_factory import LLMFactory
 
-st.info(
-    "Welcome to the 💬 **Technical Documentation Chat!** "
-    "If you would like to add more data, navigate to the 📊 **Data Ingestion** page."
-)
-
 # Initialize agent in session state
 if "docs_agent" not in st.session_state:
     llm_settings = st.session_state.get("llm_settings", LLMSettings())
@@ -24,8 +19,9 @@ if "docs_agent" not in st.session_state:
 # Display chat history
 agent = st.session_state.docs_agent
 for message in agent.get_message_history():
-    with st.chat_message(message.type):
-        st.write(message.content)
+    if message.type in ["human", "ai"]:
+        with st.chat_message(message.type):
+            st.write(message.content)
 
 # Handle user input
 if prompt := st.chat_input():
