@@ -10,6 +10,7 @@ from pydantic import BaseModel, PrivateAttr
 
 from docs_bot.agents.tools import AGENT_TOOLS
 from docs_bot.prompts.prompt_manager import prompt_manager
+from docs_bot.utils.agent_utils import get_initial_messages
 
 
 class DocsAgent(BaseModel):
@@ -22,7 +23,7 @@ class DocsAgent(BaseModel):
 
     def model_post_init(self, __context) -> None:
         """Initialize the agent after model creation."""
-        self._message_history = []
+        self._message_history = get_initial_messages()
 
         # Load system prompt from template
         system_prompt = prompt_manager.load_prompt("rag_chat.jinja")
