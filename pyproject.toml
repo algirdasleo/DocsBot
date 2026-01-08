@@ -35,6 +35,7 @@ dev = [
 [tool.ruff.lint]
 select = [
     "D", # pydocstyle
+    "F401", # unused imports
 ]
 
 [tool.ruff.lint.pydocstyle]
