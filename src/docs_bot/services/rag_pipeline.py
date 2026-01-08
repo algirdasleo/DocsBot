@@ -18,10 +18,7 @@ from langchain_postgres import PGVector
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_unstructured import UnstructuredLoader
 
-from docs_bot.agents.docs_agent import DocsAgent
-from docs_bot.config.llm_providers import LLMProvider
 from docs_bot.config.settings import get_settings
-from docs_bot.services.llm_factory import LLMFactory
 from docs_bot.utils.hash import compute_doc_hash, get_hash_tracker
 
 logger = logging.getLogger(__name__)
@@ -253,6 +250,11 @@ def clear_rag_data():
 
 def querying(query: str) -> str:
     """Query the documentation and get an answer."""
+    # Importing here due to circular import issue
+    from docs_bot.agents.docs_agent import DocsAgent
+    from docs_bot.config.llm_providers import LLMProvider
+    from docs_bot.services.llm_factory import LLMFactory
+
     llm_factory = LLMFactory(
         provider=LLMProvider.OPENAI, model_id="gpt-4o-mini", temperature=0.0
     )

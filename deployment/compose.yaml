@@ -13,6 +13,23 @@ services:
       - db
     restart: unless-stopped
 
+  mcp:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile
+    image: docs_bot_image
+    container_name: docs_bot_mcp
+    command: ["uv", "run", "python", "src/docs_bot/mcp_server.py"]
+    ports:
+      - "8000:8000"
+    volumes:
+      - ../test_documents:/app/test_documents
+    env_file:
+      - ../.env
+    depends_on:
+      - db
+    restart: unless-stopped
+
   db:
     image: pgvector/pgvector:pg16
     container_name: docs_bot_db
