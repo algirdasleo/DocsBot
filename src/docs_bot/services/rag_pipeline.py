@@ -2,7 +2,6 @@
 
 import logging
 import os
-import tempfile
 from collections.abc import Callable
 from typing import Literal
 from uuid import uuid4
@@ -18,9 +17,11 @@ from langchain_openai import OpenAIEmbeddings
 from langchain_postgres import PGVector
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_unstructured import UnstructuredLoader
-from streamlit.runtime.uploaded_file_manager import UploadedFile
 
+from docs_bot.agents.docs_agent import DocsAgent
+from docs_bot.config.llm_providers import LLMProvider
 from docs_bot.config.settings import get_settings
+from docs_bot.services.llm_factory import LLMFactory
 from docs_bot.utils.hash import compute_doc_hash, get_hash_tracker
 
 logger = logging.getLogger(__name__)
@@ -51,41 +52,33 @@ def _add_document_metadata(
     return docs
 
 
-def extract_documents_from_file(
-    uploaded_file: UploadedFile,
+def extract_documents_from_path(
+    file_path: str,
     update_callback: Callable[[str, Literal["running", "complete", "error"]], None]
     | None = None,
 ) -> list[Document]:
-    """Extract documents from an uploaded file using appropriate loaders."""
-    update_status(f"📁 Processing file: {uploaded_file.name}", update_callback)
+    """Extract documents from a file path using appropriate loaders."""
+    file_name = os.path.basename(file_path)
+    update_status(f"📁 Processing file: {file_name}", update_callback)
 
-    name = uploaded_file.name.lower()
+    name = file_name.lower()
 
-    with tempfile.NamedTemporaryFile(
-        delete=False, suffix=f"_{uploaded_file.name}"
-    ) as tmp:
-        tmp.write(uploaded_file.read())
-        path = tmp.name
-
-    try:
-        if name.endswith((".txt", ".md")):
-            docs = TextLoader(path).load()
-        elif name.endswith(".pdf"):
-            docs = PyPDFLoader(path).load()
-            if not _looks_clean(docs):
-                docs = UnstructuredLoader(
-                    file_path=path,
-                    mode="elements",
-                ).load()
-        else:
+    if name.endswith((".txt", ".md")):
+        docs = TextLoader(file_path).load()
+    elif name.endswith(".pdf"):
+        docs = PyPDFLoader(file_path).load()
+        if not _looks_clean(docs):
             docs = UnstructuredLoader(
-                file_path=path,
+                file_path=file_path,
                 mode="elements",
             ).load()
+    else:
+        docs = UnstructuredLoader(
+            file_path=file_path,
+            mode="elements",
+        ).load()
 
-        return _add_document_metadata(docs, uploaded_file.name, "file")
-    finally:
-        os.remove(path)
+    return _add_document_metadata(docs, file_name, "file")
 
 
 def extract_documents_from_url(
@@ -106,16 +99,16 @@ def extract_documents_from_url(
 
 
 def extract_documents(
-    uploaded_files: list[UploadedFile],
+    file_paths: list[str],
     urls: list[str],
     update_callback: Callable[[str, Literal["running", "complete", "error"]], None]
     | None = None,
 ) -> list[Document]:
-    """Extract documents from uploaded files and URLs."""
+    """Extract documents from file paths and URLs."""
     docs: list[Document] = []
-    for file in uploaded_files:
-        file_docs = extract_documents_from_file(
-            uploaded_file=file, update_callback=update_callback
+    for file_path in file_paths:
+        file_docs = extract_documents_from_path(
+            file_path=file_path, update_callback=update_callback
         )
         file_docs = [d for d in file_docs if d.page_content.strip()]
         docs.extend(file_docs)
@@ -149,7 +142,7 @@ def update_status(
 
 
 def ingest_data(
-    files: list[UploadedFile] = [],
+    file_paths: list[str] = [],
     urls: list[str] = [],
     update_callback: Callable[[str, Literal["running", "complete", "error"]], None]
     | None = None,
@@ -158,7 +151,7 @@ def ingest_data(
     try:
         update_status("📥 Extracting documents...", update_callback)
         docs = extract_documents(
-            uploaded_files=files, urls=urls, update_callback=update_callback
+            file_paths=file_paths, urls=urls, update_callback=update_callback
         )
 
         update_status("⛓️ Filtering out already ingested documents...", update_callback)
@@ -256,3 +249,13 @@ def clear_rag_data():
     except Exception as e:
         print(f"Error clearing RAG data: {e}")
         return False
+
+
+def querying(query: str) -> str:
+    """Query the documentation and get an answer."""
+    llm_factory = LLMFactory(
+        provider=LLMProvider.OPENAI, model_id="gpt-4o-mini", temperature=0.0
+    )
+    agent = DocsAgent(llm=llm_factory.get_llm())
+
+    return agent.get_response(query)

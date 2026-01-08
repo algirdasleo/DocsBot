@@ -5,6 +5,7 @@ from typing import Literal
 import streamlit as st
 
 from docs_bot.services.rag_pipeline import ingest_data
+from docs_bot.utils.file_utils import save_uploaded_files
 
 st.header("📊 Technical Documentation Data Ingestion")
 st.markdown(
@@ -39,8 +40,14 @@ if st.button("Ingest Data", type="primary"):
             status_bar.update(label=message, state=status)
             st.write(message)
 
-        ingest_data(
-            files=uploaded_files,
-            urls=[url.strip() for url in uploaded_urls.splitlines() if url.strip()],
-            update_callback=update_status,
-        )
+        with save_uploaded_files(uploaded_files) as file_paths:
+            try:
+                ingest_data(
+                    file_paths=file_paths,
+                    urls=[
+                        url.strip() for url in uploaded_urls.splitlines() if url.strip()
+                    ],
+                    update_callback=update_status,
+                )
+            except Exception as e:
+                st.error(f"Ingestion failed: {e}")
