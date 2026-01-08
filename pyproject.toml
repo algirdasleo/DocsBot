@@ -18,6 +18,8 @@ dependencies = [
     "streamlit>=1.52.2",
     "tavily-python>=0.7.17",
     "unstructured[docx,pdf]>=0.18.24",
+    "mcp>=0.1.0",
+    "fastmcp>=0.1.0",
 ]
 
 [project.scripts]
