@@ -9,6 +9,7 @@ class Settings(BaseSettings):
 
     OPENAI_API_KEY: SecretStr  # Required due to Embedder usage
     ANTHROPIC_API_KEY: SecretStr | None = None
+    TAVILY_API_KEY: SecretStr | None = None
     POSTGRES_USER: str
     POSTGRES_PASSWORD: SecretStr
     POSTGRES_DB: str = "docs_bot"
