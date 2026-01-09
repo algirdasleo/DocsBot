@@ -47,7 +47,7 @@ http://localhost:8501
 make up
 ```
 
-Starts PostgreSQL and the Streamlit app in the background.
+Starts PostgreSQL, Streamlit app and MCP server in the background.
 
 ### View Logs
 
