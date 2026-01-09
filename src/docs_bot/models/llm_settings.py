@@ -11,10 +11,3 @@ class LLMSettings(BaseModel):
     model_id: str = "gpt-4.1"
     provider: LLMProvider = LLMProvider.OPENAI
     temperature: float = 0.0
-
-
-class RAGSettings(BaseModel):
-    """Settings for Retrieval-Augmented Generation (RAG)."""
-
-    chunk_size: int = 1500
-    chunk_overlap: int = 200
