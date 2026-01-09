@@ -174,7 +174,6 @@ def ingest_data(
             embeddings=OpenAIEmbeddings(api_key=settings.OPENAI_API_KEY),
             connection=settings.DB_CONNECTION_STRING,
             collection_name="documents",
-            use_jsonb=True,
         )
 
         conn = psycopg2.connect(settings.DB_CONNECTION_STRING)
