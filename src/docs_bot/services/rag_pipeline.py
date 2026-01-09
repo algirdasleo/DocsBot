@@ -155,10 +155,12 @@ def ingest_data(
 
         # Filter out already ingested documents before processing
         new_docs: list[tuple[Document, str]] = []
+        seen_hashes = set()
         for doc in docs:
             doc_hash = compute_doc_hash(doc.page_content)
-            if not hash_tracker.exists(doc_hash):
+            if not hash_tracker.exists(doc_hash) and doc_hash not in seen_hashes:
                 new_docs.append((doc, doc_hash))
+                seen_hashes.add(doc_hash)
 
         if not new_docs:
             update_status(
